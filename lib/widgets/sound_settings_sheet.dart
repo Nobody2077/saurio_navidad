@@ -49,12 +49,40 @@ class _SoundSettingsSheetState extends State<SoundSettingsSheet> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Música navideña'),
-              subtitle: const Text('Caja musical suave mientras la app está abierta'),
+              subtitle: const Text(
+                'Villancicos suaves mientras la app está abierta',
+              ),
               value: _sound.musicOn,
               onChanged: (on) async {
                 await _sound.setMusic(on);
                 setState(() {});
               },
+            ),
+            ValueListenableBuilder<int>(
+              valueListenable: _sound.currentTrack,
+              builder: (context, _, _) {
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.queue_music,
+                    color: Color(0xFFE0C073),
+                  ),
+                  title: Text(_sound.currentTitle),
+                  subtitle: Text(
+                    _sound.musicOn ? 'Sonando ahora' : 'Siguiente en la lista',
+                  ),
+                  trailing: IconButton(
+                    onPressed: _sound.nextTrack,
+                    icon: const Icon(Icons.skip_next_rounded),
+                    tooltip: 'Siguiente villancico',
+                  ),
+                );
+              },
+            ),
+            const Text(
+              'Grabaciones de dominio público de las bandas de la Fuerza Aérea '
+              'de EE. UU. (Wikimedia Commons).',
+              style: TextStyle(fontSize: 11, color: Color(0xFFBFC8BE)),
             ),
             const SizedBox(height: 14),
             const Text(
@@ -69,7 +97,10 @@ class _SoundSettingsSheetState extends State<SoundSettingsSheet> {
                 title: Text(sfx.label),
                 subtitle: Text(
                   '${sfx.file}.wav',
-                  style: const TextStyle(fontSize: 11, color: Color(0xFFBFC8BE)),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFFBFC8BE),
+                  ),
                 ),
                 trailing: const Icon(
                   Icons.play_circle_outline,

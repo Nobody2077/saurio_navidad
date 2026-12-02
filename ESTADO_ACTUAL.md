@@ -1,7 +1,66 @@
 # Estado actual: dónde nos quedamos
 
-> **▶ EMPEZAR AQUÍ.** Última sesión: 2026-10-29. Próximo paso: Juan responde las
-> 6 preguntas de abajo y empezamos la rama del **diciembre mágico**.
+> **▶ EMPEZAR AQUÍ.** Última sesión: 2026-12-01 (noche). Rama
+> `feat/diciembre-musica`, **sin commit todavía**, con la **v1.1.3** probada en el
+> emulador (detalle en `BITACORA.md`). Próximo paso: Juan instala la v1.1.3
+> encima en el teléfono; cuando confirme, commit y merge a `main`.
+
+## DÓNDE NOS QUEDAMOS (2026-12-01, noche)
+
+**Versión para instalar:** `G:\Desarrollo\Proyectos\saurio_navidad_apks\SaurioNavidad_v1.1.3.zip`
+(APK arm64, versionCode 5, firma SHA-256 `14de6966…4c99`, igual a la instalada).
+Ya se le envió a Juan por el chat.
+
+**Qué trae (v1.1.0 → v1.1.3):** salida animada del cofre, 6 villancicos de
+dominio público, limpieza de esferas de ejemplo intactas (con respaldo),
+cápsulas al 25, árbol con fotos en las esferas, avisos de 8:00/21:00 con hora
+exacta, lo guardado en diciembre sale el 31, gran final con fuegos artificiales.
+
+**Pendiente:**
+1. Juan instala la v1.1.3 y confirma → commit en la rama, merge a `main`, anotar.
+2. **Reserva** para días sin recuerdos: Juan junta ~10 mensajes / fotos+frase /
+   notas de voz en `G:\Desarrollo\Proyectos\saurio_navidad_reserva\` (fuera del
+   repo, nunca a GitHub; archivos `01.txt`, `02.jpg`+`02.txt`, `03.m4a`+`03.txt`;
+   puede fijar días especiales). Después se programa en la app.
+3. Videos de Nochebuena y Navidad (MP4 vertical, < 30 MB) cuando Juan los pase.
+4. Enero: «Álbum 2026» y árbol nuevo (no necesita contenido de Juan).
+5. Copia de `C:\Users\Usuario\.android\debug.keystore` fuera de la PC (sigue pendiente).
+
+**Cómo probar sin ahogar la PC (16 GB):** compilar con el emulador apagado,
+`gradlew --stop`, recién ahí arrancar el emulador con `-memory 2048`. El
+emulador es x86_64: para él compilar `--target-platform android-x64`; para el
+teléfono `--target-platform android-arm64` (no usar `--split-per-abi`).
+Datos de prueba: `adb root`, editar `shared_prefs/FlutterSharedPreferences.xml`
+y `app_flutter/saurio_photos/`, luego `chown u0_a<uid>` y `restorecon`/`chcon`.
+
+## Sesión 2026-12-01
+
+- Respuestas de Juan: árbol **A** (se llena día a día), días sin abrir **a** (se
+  acumulan), cápsulas a las **00:00 del 25**, enero **a** (álbum 2026 y árbol
+  nuevo), quitar las esferas de ejemplo **solo si están intactas**, reserva
+  **escondida en la actualización** (la app es un regalo), avisos de diciembre
+  **reemplazan** a los de Ajustes y vuelven en enero, frase cálida en lugar de
+  «El árbol te extraña».
+- Hecho en v1.1.0: salida animada del cofre, villancicos, limpieza de ejemplos,
+  cápsulas al 25, calendario de 31 días y frase nueva.
+- APK de cada versión guardados en `G:\Desarrollo\Proyectos\saurio_navidad_apks\`
+  (fuera del repo). Sirven para repetir la prueba de actualización.
+- Falta para diciembre: reserva escondida para días sin recuerdos (hoy Saurio
+  solo dice una frase), recuerdos guardados en diciembre → salen el 31 (hoy se
+  cuelgan al instante), avisos de 8:00 y 21:00, álbum 2026 en enero, videos de
+  Nochebuena y Navidad, fotos dentro de las esferas del árbol.
+
+## Sesión 2026-11-21
+
+- Se habló de rehacer la app con Blender + Godot. **Decisión:** este diciembre
+  sigue en Flutter (es una actualización segura, sin perder datos); Blender se usa
+  para renderizar el arte; Godot queda para 2027 con migración probada. Todo el
+  análisis está en `docs/migracion_tecnologia.md`.
+- Pendiente urgente: **guardar una copia de `C:\Users\Usuario\.android\debug.keystore`**
+  fuera de la PC (nunca en GitHub). Sin esa llave no se puede actualizar la app
+  instalada sin borrar sus datos.
+- Pregunta 3 aclarada: hoy las cápsulas se abren el 24 a las 00:00; falta decidir
+  si pasan al 25 a las 00:00.
 
 ## Hecho (ya en `main` y en GitHub)
 

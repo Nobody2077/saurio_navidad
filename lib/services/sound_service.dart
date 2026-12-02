@@ -16,7 +16,7 @@ enum Sfx {
   esferaGoal('esfera_goal', 'Tocar esfera: meta'),
   saurioTocar('saurio_tocar', 'Tocar a Saurio'),
   cofreAbrir('cofre_abrir', 'Abrir el cofre'),
-  capsulaAbrir('capsula_abrir', 'Abrir cápsula (24 dic)'),
+  capsulaAbrir('capsula_abrir', 'Abrir cápsula (25 dic)'),
   diaDesbloquear('dia_desbloquear', 'Desbloquear día'),
   diciembreInicio('diciembre_inicio', 'Llegó diciembre'),
   grabarInicio('grabar_inicio', 'Empezar a grabar'),
@@ -53,7 +53,17 @@ class SoundService {
 
   static const _effectsKey = 'sound_effects_on';
   static const _musicKey = 'sound_music_on';
-  static const _musicAsset = 'sounds/musica_fondo.wav';
+
+  /// Villancicos de dominio público (bandas de la Fuerza Aérea de EE. UU.,
+  /// obras del gobierno federal). Créditos en `assets/music/CREDITOS.md`.
+  static const tracks = [
+    (file: 'o_holy_night', title: 'O Holy Night'),
+    (file: 'silent_nights', title: 'Silent Nights'),
+    (file: 'we_wish_you', title: 'We Wish You a Merry Christmas'),
+    (file: 'bleak_midwinter', title: 'In the Bleak Midwinter'),
+    (file: 'christmas_prelude', title: 'Christmas Prelude'),
+    (file: 'o_christmas_tree', title: 'O Christmas Tree'),
+  ];
 
   // Los efectos se mezclan con la música de otras apps en vez de pausarla.
   static final _effectsContext = AudioContextConfig(
@@ -65,13 +75,17 @@ class SoundService {
   AppLifecycleListener? _lifecycle;
   int _next = 0;
 
+  /// Tema que suena ahora; la pantalla de Sonidos lo escucha para mostrarlo.
+  final ValueNotifier<int> currentTrack = ValueNotifier(0);
+
   bool effectsOn = true;
-  bool musicOn = false;
+  bool musicOn = true;
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     effectsOn = prefs.getBool(_effectsKey) ?? true;
-    musicOn = prefs.getBool(_musicKey) ?? false;
+    // Encendida por defecto. Si alguien la apagó a mano, se respeta.
+    musicOn = prefs.getBool(_musicKey) ?? true;
 
     for (var i = 0; i < 4; i++) {
       final player = AudioPlayer();
@@ -79,8 +93,13 @@ class SoundService {
       await player.setReleaseMode(ReleaseMode.stop);
       _pool.add(player);
     }
-    await _music.setReleaseMode(ReleaseMode.loop);
-    await _music.setVolume(.45);
+    await _music.setReleaseMode(ReleaseMode.stop);
+    await _music.setVolume(.35);
+    // Al terminar un tema, sigue el próximo de la lista.
+    _music.onPlayerComplete.listen((_) => nextTrack());
+
+    // Cada día empieza por un tema distinto.
+    currentTrack.value = DateTime.now().day % tracks.length;
 
     // La música solo suena con la app en primer plano.
     _lifecycle = AppLifecycleListener(
@@ -92,7 +111,28 @@ class SoundService {
       },
     );
     if (musicOn) {
-      await _music.play(AssetSource(_musicAsset));
+      // Sin await: la app no espera a la música para abrir.
+      _playCurrent();
+    }
+  }
+
+  String get currentTitle => tracks[currentTrack.value].title;
+
+  Future<void> _playCurrent() async {
+    try {
+      await _music.stop();
+      await _music.play(
+        AssetSource('music/${tracks[currentTrack.value].file}.m4a'),
+      );
+    } catch (_) {
+      // Si un tema falla, la app sigue sin música.
+    }
+  }
+
+  Future<void> nextTrack() async {
+    currentTrack.value = (currentTrack.value + 1) % tracks.length;
+    if (musicOn) {
+      await _playCurrent();
     }
   }
 
@@ -120,7 +160,7 @@ class SoundService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_musicKey, on);
     if (on) {
-      await _music.play(AssetSource(_musicAsset));
+      await _playCurrent();
     } else {
       await _music.stop();
     }

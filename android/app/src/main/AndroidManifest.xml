@@ -12,6 +12,11 @@ found in the LICENSE file. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Avisos de diciembre a la hora exacta (8:00 y 21:00). USE_EXACT_ALARM
+         se concede solo en Android 13+; en Android 12 se usa el otro. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32"/>
 
     <application android:label="SaurioNavidad" android:icon="@mipmap/ic_launcher">
         <activity android:name=".MainActivity"
