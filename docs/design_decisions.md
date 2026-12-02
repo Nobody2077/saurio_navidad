@@ -33,6 +33,19 @@
 - Saurio se anima con sus PNG por estado + `flutter_animate` (y cuadros extra si se dibujan).
 - Estados de Saurio: idle/cozy, feliz/excited, grabando, foto, sorpresa y dormido (pendiente).
 - Mantener Flutter Animate para microinteracciones de UI.
+- Rehacer en Godot descartado por ahora (2026-11-21): pondría en riesgo los
+  recuerdos ya guardados y no llega a diciembre. Este diciembre sigue en Flutter;
+  Blender se usa para renderizar a Saurio y el árbol como imágenes. Godot, si se
+  hace, queda para 2027 con migración probada. Detalle en `docs/migracion_tecnologia.md`.
+
+## Cómo funciona hoy el cofre y las esferas (revisado 2026-11-21)
+
+- Al guardar se elige entre **esfera** (va al árbol) y **cápsula** (va al cofre).
+- Cápsula: queda bloqueada hasta el **24 de diciembre a las 00:00**
+  (`nextChristmasEve`). Está por decidir si pasa al 25 a las 00:00.
+- Esferas fuera de diciembre: se ven todas.
+- Esferas en diciembre: se ven las guardadas un día del mes **menor o igual** al de
+  hoy (`memory.date.day <= now.day`), así que se van acumulando hasta el 31.
 
 ## Implementado en Flutter como primera iteracion
 
