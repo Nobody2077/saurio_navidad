@@ -1,9 +1,9 @@
 # Estado actual: dónde nos quedamos
 
-> **▶ EMPEZAR AQUÍ.** Última sesión: 2026-12-01 (noche). Rama
-> `feat/diciembre-musica`, **sin commit todavía**, con la **v1.1.3** probada en el
-> emulador (detalle en `BITACORA.md`). Próximo paso: Juan instala la v1.1.3
-> encima en el teléfono; cuando confirme, commit y merge a `main`.
+> **▶ EMPEZAR AQUÍ.** Última sesión: 2026-12-01 (noche). La **v1.1.3** ya está
+> en `main` (commit local, falta `git push`) y probada en el emulador (detalle en
+> `BITACORA.md`). Próximo paso: Juan instala la v1.1.3 encima en el teléfono y
+> junta el contenido de la **reserva**.
 
 ## DÓNDE NOS QUEDAMOS (2026-12-01, noche)
 
@@ -17,7 +17,7 @@ cápsulas al 25, árbol con fotos en las esferas, avisos de 8:00/21:00 con hora
 exacta, lo guardado en diciembre sale el 31, gran final con fuegos artificiales.
 
 **Pendiente:**
-1. Juan instala la v1.1.3 y confirma → commit en la rama, merge a `main`, anotar.
+1. Juan instala la v1.1.3 y confirma que todo sigue ahí. (Ya está en `main`; falta `git push`.)
 2. **Reserva** para días sin recuerdos: Juan junta ~10 mensajes / fotos+frase /
    notas de voz en `G:\Desarrollo\Proyectos\saurio_navidad_reserva\` (fuera del
    repo, nunca a GitHub; archivos `01.txt`, `02.jpg`+`02.txt`, `03.m4a`+`03.txt`;
