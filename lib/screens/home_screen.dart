@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,14 +12,18 @@ import '../painters/saurio_painter.dart';
 import '../painters/snow_painter.dart';
 import '../painters/tree_painter.dart';
 import '../services/memory_store.dart';
+import '../services/notification_service.dart';
+import '../services/reveal_store.dart';
 import '../services/sound_service.dart';
 import '../services/visit_store.dart';
 import '../utils/day_phase.dart';
 import '../utils/memory_style.dart';
 import '../widgets/add_memory_form.dart';
 import '../widgets/capsule_chest_sheet.dart';
+import '../widgets/chest_reveal_overlay.dart';
 import '../widgets/daily_question.dart';
 import '../widgets/december_calendar.dart';
+import '../widgets/fireworks_overlay.dart';
 import '../widgets/gift_chest.dart';
 import '../widgets/home_header.dart';
 import '../widgets/memory_detail.dart';
@@ -40,6 +45,19 @@ class _HomeScreenState extends State<HomeScreen>
   late final AnimationController _controller;
   final MemoryStore _store = MemoryStore();
   final VisitStore _visitStore = VisitStore();
+  final RevealStore _revealStore = RevealStore();
+
+  /// Recuerdos de diciembre que todavía no salieron del cofre. No se dibujan
+  /// en el árbol hasta que su tarjeta llega volando.
+  List<Memory> _pendingReveal = [];
+  String _revealIntro = '';
+  bool _showReveal = false;
+
+  /// Ids que ya salieron del cofre este diciembre.
+  Set<String> _revealedIds = {};
+
+  /// Mensaje de la gran final del 31; si no es nulo, hay fuegos artificiales.
+  String? _fireworksMessage;
 
   List<Memory> _memories = [];
   bool _loading = true;
@@ -79,11 +97,59 @@ class _HomeScreenState extends State<HomeScreen>
     }
     return _memories
         .where((memory) => memory.date.day <= now.day && memory.isUnlocked)
+        // Los guardados en diciembre esperan en el cofre hasta el 31, salvo
+        // los que ya se vieron (guardados con la versión anterior).
+        .where(
+          (memory) =>
+              !_savedInDecember(memory, now) ||
+              now.day == 31 ||
+              _revealedIds.contains(memory.id),
+        )
+        .where((memory) => !_pendingReveal.any((p) => p.id == memory.id))
+        .toList();
+  }
+
+  static bool _savedInDecember(Memory memory, DateTime now) =>
+      memory.date.year == now.year && memory.date.month == 12;
+
+  /// Un recuerdo nuevo guardado en diciembre (antes del 31) entra al cofre en
+  /// vez de colgarse: sale el 31 en la gran final.
+  bool _goesToChest(Memory memory) {
+    final now = DateTime.now();
+    return _isDecember &&
+        now.day < 31 &&
+        !memory.isCapsule &&
+        _savedInDecember(memory, now);
+  }
+
+  /// Recuerdos que «tocan» hasta hoy en diciembre (los del día N salen el N y
+  /// se acumulan los días que no se abrió la app). Los guardados en
+  /// diciembre tocan recién el 31, en la gran final.
+  List<Memory> _decemberDue(List<Memory> memories, DateTime now) {
+    return memories
+        .where((memory) => memory.date.day <= now.day && memory.isUnlocked)
+        .where((memory) => !_savedInDecember(memory, now) || now.day == 31)
         .toList();
   }
 
   List<Memory> get _capsules =>
       _memories.where((memory) => memory.isCapsule).toList();
+
+  /// Recuerdos guardados este diciembre que esperan en el cofre al 31.
+  int get _decemberWaiting {
+    final now = DateTime.now();
+    if (!_isDecember || now.day == 31) {
+      return 0;
+    }
+    return _memories
+        .where(
+          (memory) =>
+              !memory.isCapsule &&
+              _savedInDecember(memory, now) &&
+              !_revealedIds.contains(memory.id),
+        )
+        .length;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -93,6 +159,50 @@ class _HomeScreenState extends State<HomeScreen>
     final saurioMood = _saurioMoodOverride ?? SaurioMood.cozy;
     final saurioMessage = _saurioMessageOverride ?? _baseMessage;
 
+    return Stack(
+      children: [
+        _buildScaffold(
+          phase: phase,
+          visibleMemories: visibleMemories,
+          saurioMood: saurioMood,
+          saurioMessage: saurioMessage,
+        ),
+        if (_showReveal)
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: ChestRevealOverlay(
+                memories: _pendingReveal,
+                intro: _revealIntro,
+                onRevealed: _onMemoryRevealed,
+                onFinished: _onRevealFinished,
+              ),
+            ),
+          ),
+        if (_fireworksMessage != null)
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: FireworksOverlay(
+                message: _fireworksMessage!,
+                onDone: () {
+                  if (mounted) {
+                    setState(() => _fireworksMessage = null);
+                  }
+                },
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildScaffold({
+    required DayPhase phase,
+    required List<Memory> visibleMemories,
+    required SaurioMood saurioMood,
+    required String saurioMessage,
+  }) {
     return Scaffold(
       body: AnimatedBuilder(
         animation: _controller,
@@ -111,10 +221,7 @@ class _HomeScreenState extends State<HomeScreen>
                   if (phase == DayPhase.night)
                     const Positioned.fill(child: NightSky()),
                   Positioned.fill(
-                    child: SnowField(
-                      progress: _controller.value,
-                      phase: phase,
-                    ),
+                    child: SnowField(progress: _controller.value, phase: phase),
                   ),
                   if (_loading)
                     const Center(child: CircularProgressIndicator())
@@ -151,13 +258,19 @@ class _HomeScreenState extends State<HomeScreen>
                                     // Tree rendered first so Saurio appears in front
                                     Positioned(
                                       bottom: 72,
-                                      child: GestureDetector(
-                                        onTap: () =>
-                                            _showMemorySheet(visibleMemories),
+                                      // Tocar una esfera abre ese recuerdo;
+                                      // tocar el resto del árbol, la lista.
+                                      // Corrido a la derecha para que Saurio
+                                      // tape menos esferas.
+                                      child: Transform.translate(
+                                        offset: const Offset(24, 0),
                                         child: ChristmasTreeView(
                                           progress: _controller.value,
                                           memories: visibleMemories,
                                           lit: _isDecember,
+                                          onMemoryTap: _openMemory,
+                                          onTreeTap: () =>
+                                              _showMemorySheet(visibleMemories),
                                         ),
                                       ),
                                     ),
@@ -167,6 +280,9 @@ class _HomeScreenState extends State<HomeScreen>
                                           child: _NewSphereFlight(
                                             key: ValueKey(_sphereFlightToken),
                                             memory: _newSphereMemory!,
+                                            toChest: _goesToChest(
+                                              _newSphereMemory!,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -184,7 +300,8 @@ class _HomeScreenState extends State<HomeScreen>
                                     Positioned(
                                       bottom: 0,
                                       child: GiftChest(
-                                        capsules: _capsules.length,
+                                        capsules:
+                                            _capsules.length + _decemberWaiting,
                                         onTap: _showCapsuleChest,
                                       ),
                                     ),
@@ -197,6 +314,9 @@ class _HomeScreenState extends State<HomeScreen>
                               DecemberCalendar(
                                 isDecember: _isDecember,
                                 memories: _memories,
+                                revealedCount: visibleMemories
+                                    .where((memory) => !memory.isCapsule)
+                                    .length,
                               ),
                               const SizedBox(height: 14),
                               MemoryList(
@@ -214,27 +334,151 @@ class _HomeScreenState extends State<HomeScreen>
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openAddMemory,
-        backgroundColor: const Color(0xFFE0C073),
-        foregroundColor: const Color(0xFF17130A),
-        icon: const Icon(Icons.add),
-        label: const Text('Recuerdo'),
-      ),
+      // Durante la ceremonia del cofre no se muestra el botón.
+      floatingActionButton: _showReveal
+          ? null
+          // Botón redondo: el extendido («+ Recuerdo») tapaba el cofre.
+          : FloatingActionButton(
+              onPressed: _openAddMemory,
+              tooltip: 'Agregar recuerdo',
+              backgroundColor: const Color(0xFFE0C073),
+              foregroundColor: const Color(0xFF17130A),
+              shape: const CircleBorder(),
+              child: const Icon(Icons.add, size: 30),
+            ),
     );
   }
 
   Future<void> _loadMemories() async {
     final memories = await _store.load();
     final previousVisit = await _visitStore.recordVisitAndGetPrevious();
+
+    final now = DateTime.now();
+    var pending = <Memory>[];
+    var revealed = <String>{};
+    if (now.month == 12) {
+      revealed = await _revealStore.load(now.year);
+      pending =
+          _decemberDue(
+              memories,
+              now,
+            ).where((memory) => !revealed.contains(memory.id)).toList()
+            ..sort((a, b) {
+              final byDay = a.date.day.compareTo(b.date.day);
+              return byDay != 0 ? byDay : a.date.compareTo(b.date);
+            });
+    }
+
     if (!mounted) {
       return;
     }
     setState(() {
       _memories = memories;
       _loading = false;
+      _revealedIds = revealed;
+      _pendingReveal = pending;
+      _showReveal = pending.isNotEmpty;
+      _revealIntro = _revealIntroFor(pending, previousVisit, now);
     });
-    _startSaurioSequence(previousVisit);
+    // Avisos de diciembre: se recalculan en cada apertura.
+    NotificationService.instance.syncDecember(memories);
+    if (pending.isEmpty) {
+      _startSaurioSequence(previousVisit);
+      if (_isDecember) {
+        NotificationService.instance.askDecemberPermissionOnce();
+      }
+      _maybeGrandFinale();
+    } else if (_isFirstDecemberVisit(previousVisit, now)) {
+      SoundService.instance.play(Sfx.diciembreInicio);
+    }
+  }
+
+  bool _isFirstDecemberVisit(DateTime? previousVisit, DateTime now) {
+    return previousVisit == null ||
+        previousVisit.isBefore(DateTime(now.year, 12, 1));
+  }
+
+  String _revealIntroFor(
+    List<Memory> pending,
+    DateTime? previousVisit,
+    DateTime now,
+  ) {
+    if (pending.isEmpty) {
+      return '';
+    }
+    final days = pending.map((memory) => memory.date.day).toSet();
+    final count = pending.length;
+    final plural = count == 1 ? 'recuerdo' : 'recuerdos';
+    if (now.day == 31) {
+      return '¡Gran final! 🎆 Hoy salen del cofre los recuerdos que guardaste '
+          'en diciembre y los del día 31: $count $plural.';
+    }
+    if (_isFirstDecemberVisit(previousVisit, now) && now.day == 1) {
+      return '¡Llegó diciembre! Cada día el cofre deja salir los recuerdos '
+          'guardados en ese número. Hoy, día 1, salen $count $plural.';
+    }
+    if (days.length > 1) {
+      return '¡Mientras no estabas, el cofre guardó sorpresas para ti! '
+          'Salen $count $plural.';
+    }
+    return '¡Día ${now.day}! Hoy el cofre deja salir $count $plural.';
+  }
+
+  void _onMemoryRevealed(Memory memory) {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _pendingReveal = _pendingReveal
+          .where((pending) => pending.id != memory.id)
+          .toList();
+      _revealedIds = {..._revealedIds, memory.id};
+    });
+    _revealStore.add(DateTime.now().year, [memory.id]);
+  }
+
+  /// El 31 de diciembre, una sola vez: fuegos artificiales y el resumen del año.
+  Future<void> _maybeGrandFinale() async {
+    final now = DateTime.now();
+    if (now.month != 12 || now.day != 31) {
+      return;
+    }
+    if (await _revealStore.grandFinaleShown(now.year)) {
+      return;
+    }
+    await _revealStore.markGrandFinale(now.year);
+    final total = _memories
+        .where((memory) => !memory.isCapsule && memory.date.year == now.year)
+        .length;
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _fireworksMessage = total == 1
+          ? '¡Gran final! 🎆\nEste año colgaste 1 recuerdo en el árbol.'
+          : '¡Gran final! 🎆\nEste año colgaste $total recuerdos en el árbol. '
+                'Gracias por cada uno.';
+    });
+  }
+
+  void _onRevealFinished() {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _showReveal = false;
+      _pendingReveal = [];
+      _baseMessage =
+          '¡Listo! Ya están colgados en el árbol. Tócalo para verlos.';
+    });
+    // Después de la ceremonia, el momento natural para pedir el permiso.
+    NotificationService.instance.askDecemberPermissionOnce();
+    _maybeGrandFinale();
+    _incentiveTimer = Timer(const Duration(seconds: 10), () {
+      if (mounted) {
+        setState(() => _baseMessage = '');
+      }
+    });
   }
 
   /// Secuencia de la burbuja de Saurio al entrar:
@@ -272,7 +516,15 @@ class _HomeScreenState extends State<HomeScreen>
             '$days días. Te extrañé.';
       }
     }
-    return _ambientSaurioMessage(DateTime.now().hour);
+    final now = DateTime.now();
+    final todayHasMemories = _memories.any(
+      (memory) => memory.date.day == now.day && !memory.isCapsule,
+    );
+    if (now.month == 12 && now.day < 31 && !todayHasMemories) {
+      return 'Hoy el cofre no tenía recuerdos del día ${now.day}, '
+          'pero mañana puede traer una sorpresa. 🎁';
+    }
+    return _ambientSaurioMessage(now.hour);
   }
 
   String _incentiveMessage() {
@@ -407,7 +659,11 @@ class _HomeScreenState extends State<HomeScreen>
           minChildSize: .35,
           maxChildSize: .9,
           builder: (context, _) {
-            return CapsuleChestSheet(memories: _capsules, onTap: _openMemory);
+            return CapsuleChestSheet(
+              memories: _capsules,
+              decemberWaiting: _decemberWaiting,
+              onTap: _openMemory,
+            );
           },
         );
       },
@@ -478,16 +734,33 @@ class _HomeScreenState extends State<HomeScreen>
           },
           onSave: (memory) async {
             final updated = [memory, ..._memories];
+            final toChest = _goesToChest(memory);
             HapticFeedback.lightImpact();
-            SoundService.instance.play(Sfx.esferaGuardar);
+            SoundService.instance.play(
+              toChest ? Sfx.cofreAbrir : Sfx.esferaGuardar,
+            );
             setState(() {
               _memories = updated;
               _newSphereMemory = memory;
               _sphereFlightToken++;
             });
             await _store.save(updated);
-            _reactForMemory(memory, saved: true);
-            Future.delayed(const Duration(milliseconds: 950), () {
+            if (toChest) {
+              _setSaurioReaction(
+                mood: SaurioMood.surprise,
+                message:
+                    '¡Guardado en el cofre! 🎁 Los recuerdos de diciembre '
+                    'salen el 31, en la gran final.',
+              );
+            } else {
+              if (_isDecember) {
+                // Ya se vio entrar al árbol: no debe salir otra vez del cofre.
+                await _revealStore.add(DateTime.now().year, [memory.id]);
+                _revealedIds = {..._revealedIds, memory.id};
+              }
+              _reactForMemory(memory, saved: true);
+            }
+            Future.delayed(Duration(milliseconds: toChest ? 1400 : 950), () {
               if (!mounted) {
                 return;
               }
@@ -616,27 +889,50 @@ class _HomeScreenState extends State<HomeScreen>
 }
 
 class _NewSphereFlight extends StatelessWidget {
-  const _NewSphereFlight({super.key, required this.memory});
+  const _NewSphereFlight({
+    super.key,
+    required this.memory,
+    this.toChest = false,
+  });
 
   final Memory memory;
 
+  /// En diciembre la esfera no va al árbol: cae dentro del cofre y espera
+  /// al 31.
+  final bool toChest;
+
   @override
   Widget build(BuildContext context) {
+    final half = MediaQuery.sizeOf(context).width / 2 - 14;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 850),
-      curve: Curves.easeOutCubic,
+      duration: Duration(milliseconds: toChest ? 1300 : 850),
+      curve: toChest ? Curves.easeInOutCubic : Curves.easeOutCubic,
       builder: (context, value, child) {
-        final bottom = 34 + value * 258;
-        final sideShift = (value - .5) * 82;
+        final double bottom;
+        final double left;
+        final double scale;
+        final double opacity;
+        if (toChest) {
+          // Aparece sobre el árbol, hace un arco y entra al cofre.
+          bottom = 300 - value * 270 + math.sin(value * math.pi) * 60;
+          left = half + 40 * (1 - value);
+          scale = 1.3 - value * .9;
+          opacity = value > .85 ? (1 - value) / .15 : 1;
+        } else {
+          bottom = 34 + value * 258;
+          left = half + (value - .5) * 82;
+          scale = 1 + value * .28;
+          opacity = 1 - value * .15;
+        }
         return Stack(
           children: [
             Positioned(
               bottom: bottom,
-              left: MediaQuery.sizeOf(context).width / 2 - 14 + sideShift,
+              left: left,
               child: Opacity(
-                opacity: (1 - value * .15).clamp(0, 1),
-                child: Transform.scale(scale: 1 + value * .28, child: child),
+                opacity: opacity.clamp(0, 1),
+                child: Transform.scale(scale: scale, child: child),
               ),
             ),
           ],

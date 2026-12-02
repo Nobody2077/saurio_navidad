@@ -24,8 +24,26 @@ class Memory {
   final String? audioPath;
 
   bool get isCapsule => lockedUntil != null;
+
+  /// Momento real en que se abre la cápsula. Las cápsulas «Abrir en Navidad»
+  /// se guardaron con el 24 de diciembre a las 00:00; ahora se abren a la
+  /// medianoche del 25, como los regalos. Se interpreta al leer, sin reescribir
+  /// lo guardado.
+  DateTime? get unlockAt {
+    final locked = lockedUntil;
+    if (locked == null) {
+      return null;
+    }
+    final isChristmasEveMidnight =
+        locked.month == 12 &&
+        locked.day == 24 &&
+        locked.hour == 0 &&
+        locked.minute == 0;
+    return isChristmasEveMidnight ? DateTime(locked.year, 12, 25) : locked;
+  }
+
   bool get isUnlocked =>
-      lockedUntil == null || !DateTime.now().isBefore(lockedUntil!);
+      lockedUntil == null || !DateTime.now().isBefore(unlockAt!);
   bool get hasPhoto => photoPath != null && photoPath!.isNotEmpty;
   bool get hasAudio => audioPath != null && audioPath!.isNotEmpty;
 
@@ -68,7 +86,10 @@ MemoryType memoryTypeFromName(String? name) {
   );
 }
 
-List<Memory> starterMemories() {
+/// Las 4 esferas de ejemplo que traían las versiones 1.0.x. Ya no se muestran:
+/// solo sirven para reconocerlas y quitarlas si siguen intactas
+/// (ver `MemoryStore`).
+List<Memory> legacyStarterMemories() {
   return [
     Memory(
       id: 'starter-note',

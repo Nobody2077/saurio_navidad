@@ -10,8 +10,7 @@ class NotificationSettingsSheet extends StatefulWidget {
       _NotificationSettingsSheetState();
 }
 
-class _NotificationSettingsSheetState
-    extends State<NotificationSettingsSheet> {
+class _NotificationSettingsSheetState extends State<NotificationSettingsSheet> {
   bool _enabled = false;
   int _weekday = 0;
   TimeOfDay _time = const TimeOfDay(hour: 20, minute: 0);
@@ -51,12 +50,14 @@ class _NotificationSettingsSheetState
       }
     }
 
-    await NotificationService.instance.saveAndSchedule(NotifPrefs(
-      enabled: _enabled,
-      weekday: _weekday,
-      hour: _time.hour,
-      minute: _time.minute,
-    ));
+    await NotificationService.instance.saveAndSchedule(
+      NotifPrefs(
+        enabled: _enabled,
+        weekday: _weekday,
+        hour: _time.hour,
+        minute: _time.minute,
+      ),
+    );
 
     if (!mounted) return;
     Navigator.pop(context);
@@ -92,7 +93,10 @@ class _NotificationSettingsSheetState
           // Header
           Row(
             children: [
-              const Icon(Icons.notifications_outlined, color: Color(0xFFE0C073)),
+              const Icon(
+                Icons.notifications_outlined,
+                color: Color(0xFFE0C073),
+              ),
               const SizedBox(width: 10),
               const Expanded(
                 child: Text(
@@ -113,6 +117,23 @@ class _NotificationSettingsSheetState
                 : 'Los recordatorios están desactivados.',
             style: const TextStyle(color: Color(0xFFD6D2C8), fontSize: 13),
           ),
+          if (DateTime.now().month == 12) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0x22E0C073),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0x55E0C073)),
+              ),
+              child: const Text(
+                '🎄 En diciembre, Saurio manda sus propios avisos: buenos días '
+                'a las 8:00 y buenas noches a las 21:00 (solo si no entraste '
+                'ese día). Estos recordatorios vuelven en enero.',
+                style: TextStyle(fontSize: 13, height: 1.35),
+              ),
+            ),
+          ],
 
           // Config (solo visible si está activado)
           AnimatedSize(
@@ -247,10 +268,7 @@ class _TimeButton extends StatelessWidget {
             const SizedBox(width: 10),
             Text(
               _fmt(time),
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
             ),
             const Spacer(),
             const Text(
@@ -310,14 +328,11 @@ class _NotifPreview extends StatelessWidget {
               children: [
                 const Text(
                   'Saurio te espera 🌿',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 2),
                 const Text(
-                  'El árbol te extraña. ¿Hay algo nuevo que colgar?',
+                  'Saurio guardó un ratito para ti. 🎄',
                   style: TextStyle(fontSize: 12, color: Color(0xFFD6D2C8)),
                 ),
                 const SizedBox(height: 6),

@@ -9,10 +9,14 @@ class CapsuleChestSheet extends StatelessWidget {
     super.key,
     required this.memories,
     required this.onTap,
+    this.decemberWaiting = 0,
   });
 
   final List<Memory> memories;
   final ValueChanged<Memory> onTap;
+
+  /// Recuerdos guardados en diciembre que salen el 31.
+  final int decemberWaiting;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +34,26 @@ class CapsuleChestSheet extends StatelessWidget {
             'Capsulas guardadas con candado y fecha propia.',
             style: TextStyle(color: Color(0xFFC9D3CC)),
           ),
+          if (decemberWaiting > 0) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0x22E0C073),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0x55E0C073)),
+              ),
+              child: Text(
+                decemberWaiting == 1
+                    ? '🎆 1 recuerdo de diciembre espera aquí la gran final '
+                          'del 31.'
+                    : '🎆 $decemberWaiting recuerdos de diciembre esperan aquí '
+                          'la gran final del 31.',
+                style: const TextStyle(fontSize: 14, height: 1.35),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Expanded(
             child: memories.isEmpty
@@ -121,7 +145,7 @@ class _CapsuleTile extends StatelessWidget {
                     Text(
                       unlocked
                           ? 'Lista para abrir'
-                          : 'Se abre el ${shortDate(memory.lockedUntil!)}',
+                          : 'Se abre el ${shortDate(memory.unlockAt!)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Color(0xFFC9D3CC)),

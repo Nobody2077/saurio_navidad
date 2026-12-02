@@ -7,15 +7,19 @@ class DecemberCalendar extends StatelessWidget {
     super.key,
     required this.isDecember,
     required this.memories,
+    this.revealedCount = 0,
   });
 
   final bool isDecember;
   final List<Memory> memories;
 
+  /// Cuántos recuerdos ya salieron del cofre este diciembre.
+  final int revealedCount;
+
   @override
   Widget build(BuildContext context) {
     final today = DateTime.now().day;
-    final activeDays = isDecember ? today.clamp(1, 25) : 0;
+    final activeDays = isDecember ? today.clamp(1, 31) : 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -23,9 +27,17 @@ class DecemberCalendar extends StatelessWidget {
           'Calendario emocional',
           style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
         ),
+        if (isDecember) ...[
+          const SizedBox(height: 4),
+          Text(
+            '$revealedCount de ${memories.where((m) => !m.isCapsule).length} '
+            'recuerdos ya salieron del cofre',
+            style: const TextStyle(fontSize: 13, color: Color(0xFFE0C073)),
+          ),
+        ],
         const SizedBox(height: 10),
         GridView.builder(
-          itemCount: 25,
+          itemCount: 31,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
